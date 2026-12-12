@@ -1,0 +1,18 @@
+{
+  "name": "derelict-empires-research-designer",
+  "productName": "Derelict Empires Research Designer",
+  "version": "0.9.0",
+  "description": "Tech tree / research canvas editor for Derelict Empires; exports DE_TechDataAsset and DE_TechTreeAsset files into a Hyperborea project",
+  "main": "main.js",
+  "author": "captaincael",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/choices.js && node test/export.js",
+    "build-win": "electron-packager . \"Derelict Empires Research Designer\" --platform=win32 --arch=x64 --icon=icon.ico --out=dist --overwrite --ignore=^/dist --ignore=^/test --ignore=^/node_modules"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "electron": "^33.2.1"
+  }
+}

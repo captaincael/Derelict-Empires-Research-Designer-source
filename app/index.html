@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>Derelict Empires Research Designer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body spellcheck="false">
+<div id="app">
+  <div id="top">
+    <div class="brand"><span class="sigil">◈</span> RESEARCH <b>DESIGNER</b></div>
+    <button data-act="new" title="New tree">New</button>
+    <button data-act="open" title="Open a .detree (Ctrl+O)">Open</button>
+    <button data-act="save" title="Save (Ctrl+S)">Save</button>
+    <button data-act="saveas">Save as</button>
+    <span class="gap"></span>
+    <button class="icon" data-act="undo" title="Undo (Ctrl+Z)">↶</button>
+    <button class="icon" data-act="redo" title="Redo (Ctrl+Y)">↷</button>
+    <span class="gap"></span>
+    <div class="seg" id="sectors"></div>
+    <input id="filter" placeholder="Filter techs…" spellcheck="false">
+    <span class="sep"></span>
+    <span id="docname"></span>
+    <button data-act="import" title="Load a tech tree from the Hyperborea project">Import from game</button>
+    <button class="primary" data-act="export" title="Write the tree into the Hyperborea project (Ctrl+E)">Export to game</button>
+    <button class="icon" data-act="help" title="Shortcuts (?)">?</button>
+  </div>
+  <div id="main">
+    <div id="left">
+      <div class="phead">Branches <button class="mini" data-act="branchTemplate" title="Add a branch from the template">+ Branch</button></div>
+      <div id="branches"></div>
+      <div class="phead">Legend</div>
+      <div id="legend"></div>
+      <div class="hint">Double-click the canvas to add a tech. Drag from a node's ● handle onto another node to make it a prerequisite.</div>
+    </div>
+    <div id="canvasWrap">
+      <div id="world">
+        <svg id="lanes"></svg>
+        <svg id="edges"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b6b6b"/></marker></defs><g id="edgeG"></g><path id="ghost" class="ghost" d=""/></svg>
+        <div id="nodes"></div>
+      </div>
+      <div id="marquee" class="hidden"></div>
+      <div id="canvasTools">
+        <button data-act="addTech" title="Add a tech (N)">+ Tech</button>
+        <button data-act="layout" title="Auto-layout the selection, or the whole sector (L)">Auto-layout</button>
+        <button data-act="mutexMode" title="Click two techs that exclude each other (M)">✕ Exclusive</button>
+        <button data-act="frame" title="Frame everything (F)">Frame</button>
+        <div class="seg" id="dir"><button data-dir="LR" title="Prerequisites to the left">→</button><button data-dir="TB" title="Prerequisites above">↓</button></div>
+        <span id="zoom"></span>
+      </div>
+      <div id="empty" class="hidden">
+        <h2>No techs in this sector yet</h2>
+        <p>Start a branch from the template (entry → general tiers → step → specialisations → end),<br>double-click the canvas, or import the game's tree.</p>
+        <button class="primary" data-act="branchTemplate">+ New branch</button>
+        <button data-act="import">Import from game</button>
+      </div>
+    </div>
+    <div id="right"><div id="insp"></div></div>
+  </div>
+  <div id="problems"><div id="probBar"></div><div id="probList" class="hidden"></div></div>
+</div>
+<div id="ctx" class="hidden"></div>
+<div id="modalBack" class="hidden"><div id="modal"></div></div>
+<div id="toast" class="hidden"></div>
+<script src="js/model.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
