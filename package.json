@@ -2,7 +2,7 @@
   "name": "derelict-empires-research-designer",
   "productName": "Derelict Empires Research Designer",
   "version": "0.9.0",
-  "description": "Tech tree / research canvas editor for Derelict Empires; exports DE_TechDataAsset and DE_TechTreeAsset files into a Hyperborea project",
+  "description": "Tech tree / research canvas editor for Derelict Empires; exports DE::Tech and DE::TechTree files into a Hyperborea project",
   "main": "main.js",
   "author": "captaincael",
   "license": "MIT",
