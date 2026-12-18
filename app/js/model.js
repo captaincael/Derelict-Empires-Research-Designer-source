@@ -408,11 +408,12 @@ function fromGame(res) {
   const keyOfFile = new Map();
   for (const { file, data } of res.techs) {
     const t = newTech({
-      techId: data.TechId || file.split("/").pop().replace(/\.hbdata$/, ""), name: data.DisplayName || "", desc: data.Description || "",
+      // DE::Tech, or a file from before (TechId, DisplayName, GrantedModifiers, TreeLayoutPosition).
+      techId: data.Id || data.TechId || file.split("/").pop().replace(/\.hbdata$/, ""), name: data.Name ?? data.DisplayName ?? "", desc: data.Description || "",
       icon: data.Icon || "", sector: typeof data.Sector === "string" && data.Sector ? data.Sector : DEFAULT_SECTORS[data.Sector] || "Economic",
       branch: data.Branch || "", cost: data.Cost ?? 50, file, levels: data.MaxLevel || 1, levelCosts: [...(data.LevelCosts || [])],
-      x: (data.TreeLayoutPosition || {}).X || 0, y: (data.TreeLayoutPosition || {}).Y || 0,
-      mods: (data.GrantedModifiers || []).map(loadMod),
+      x: data.TreeX ?? (data.TreeLayoutPosition || {}).X ?? 0, y: data.TreeY ?? (data.TreeLayoutPosition || {}).Y ?? 0,
+      mods: (data.Modifiers || data.GrantedModifiers || []).map(loadMod),
       buildings: [...(data.UnlocksBuildings || [])], unlocksBuildings: !!(data.UnlocksBuildings || []).length,
     });
     t._pre = data.Prerequisites || []; t._any = data.AnyOfPrerequisites || []; t._anyG = data.AnyOfPrerequisiteGroups || [];
@@ -455,18 +456,18 @@ function toGame(P) {
     anyPrereqGroups: prereqSplit(t).groups.flatMap((g, i) => g.map(() => i)), mutexKeys: t.mutex,
     prereqLevels: prereqSplit(t).all.map((k) => prereqLevel(P, t, k)), anyPrereqLevels: prereqSplit(t).groups.flat().map((k) => prereqLevel(P, t, k)),
     data: {
-      TechId: t.techId, DisplayName: t.name, Description: t.desc, Icon: gameIcon(t.icon), Sector: t.sector, Branch: t.branch,
+      Id: t.techId, Name: t.name, Description: t.desc, Icon: gameIcon(t.icon), Sector: t.sector, Branch: t.branch,
       Cost: Math.round(+levelCost(t, 1) || 0), Prerequisites: [],
       // Modifiers v2: a tech is a Technology source, whatever an older file said.
-      GrantedModifiers: t.mods.map((m) => ({ Target: modType(m).target, TargetResource: needsResource(m) ? m.TargetResource : "", Channel: TECH_CHANNEL,
+      Modifiers: t.mods.map((m) => ({ Target: modType(m).target, TargetResource: needsResource(m) ? m.TargetResource : "", Channel: TECH_CHANNEL,
         Value: t.levels > 1 ? +m.LevelValues[0] || 0 : +m.Value || 0, SourceID: m.SourceID || "", Duration: Math.round(+m.Duration || 0), Type: m.Type,
         TargetBuilding: buildingScoped(m) ? m.TargetBuilding || "" : "",
         ...(t.levels > 1 ? { LevelValues: m.LevelValues.map((v) => +v || 0) } : {}) })),
-      TreeLayoutPosition: { X: Math.round(t.x), Y: Math.round(t.y) },
       // Levels only when it has them: an ordinary tech's file stays as it was (the game defaults to 1 level).
       ...(t.levels > 1 ? { MaxLevel: t.levels, LevelCosts: t.levelCosts.map((c) => Math.round(+c || 0)) } : {}),
       // Buildings only when it unlocks some: other files stay as they were.
       ...(exportedBuildings(t).length ? { UnlocksBuildings: exportedBuildings(t) } : {}),
+      TreeX: Math.round(t.x), TreeY: Math.round(t.y),
       // AnyOfPrerequisites(+Groups) and MutuallyExclusive are filled in from the keys on export, only when used.
     },
   }));

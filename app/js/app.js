@@ -209,7 +209,7 @@ function modTypeSelect(m) {
     `<optgroup label="Other"><option value="__custom" ${m.Type && t.custom ? "selected" : ""}>Custom key…</option></optgroup></select>`;
 }
 // "Unlocks buildings": researching the tech lets the faction build these. A building any tech lists is locked in game
-// until one of them is researched. Also lists the building-tree nodes that name the TechId (RequiredTechIds).
+// until one of them is researched. Also lists the building-tree nodes that name the TechId (RequiredTechs).
 function buildingsHtml(t, needs) {
   const bs = UI.scan ? UI.scan.buildings || [] : [];
   const listed = new Set(t.buildings.map((b) => b.toLowerCase()));
@@ -225,7 +225,7 @@ function buildingsHtml(t, needs) {
         (bs.length ? `<select id="addBuilding"><option value="">+ Add a building…</option>${options}</select>` : `<p class="note">Pick a project (the scan lists its buildings) to add some.</p>`) +
         `<p class="note">These can't be built (or upgraded to) until a tech that unlocks them is researched; level 1 is enough.</p>`
       : (t.buildings.length ? `<p class="note">Off: ${t.buildings.map((b) => esc(M.buildingName(b, bs))).join(", ")} kept, but not exported.</p>` : "")) +
-    (needs.length ? `<p class="note">Building-tree nodes that require its TechId: ${needs.map(esc).join(", ")} (RequiredTechIds).</p>` : "");
+    (needs.length ? `<p class="note">Building-tree nodes that require its TechId: ${needs.map(esc).join(", ")} (RequiredTechs).</p>` : "");
 }
 // Which buildings a building-scoped modifier (output, input demand, credit upkeep) applies to: all, a category or one.
 function buildingSelect(m) {
@@ -279,7 +279,7 @@ function inspectTree(el) {
     `<button class="bt" data-sact="rename" title="Rename">✎</button><button class="bt" data-sact="delete" title="Delete" ${P.sectors.length > 1 ? "" : "disabled"}>✕</button></div>`).join("");
   const proj = UI.project ? esc(UI.project) : "<i>none found</i>";
   el.innerHTML = `<h3>Tech tree</h3>` +
-    field("Tree id (TreeId)", "treeId", P.treeId) +
+    field("Tree id", "treeId", P.treeId) +
     field("Tree asset (under Content/assets)", "treeFile", P.treeFile) +
     field("Folder for tech assets", "techDir", P.techDir) +
     `<div class="row"><label><span>Grid snap</span>${selectHtml("grid", P.grid, [5, 10, 20, 40])}</label><label><span>Layout</span>${selectHtml("direction", P.direction, [["LR", "Left → right"], ["TB", "Top → bottom"]])}</label></div>` +
@@ -978,7 +978,7 @@ async function exportDialog() {
   const s = UI.scan, isNew = P.techs.filter((t) => !t.file).length;
   const factionDefault = !s.factionTree || s.factionTree.toLowerCase() === P.treeFile.toLowerCase();
   modal(`<h3>Export to game</h3><p class="note">Project: ${esc(s.dir)} <button class="mini" data-m="change">Change…</button></p>` +
-    `<div class="row"><label><span>Tree asset</span><input data-k="treeFile" value="${esc(P.treeFile)}"></label><label style="flex:0 0 140px"><span>TreeId</span><input data-k="treeId" value="${esc(P.treeId)}"></label></div>` +
+    `<div class="row"><label><span>Tree asset</span><input data-k="treeFile" value="${esc(P.treeFile)}"></label><label style="flex:0 0 140px"><span>Tree id</span><input data-k="treeId" value="${esc(P.treeId)}"></label></div>` +
     `<label><span>Folder for tech assets</span><input data-k="techDir" value="${esc(P.techDir)}"></label>` +
     (dry.error ? `<p class="note err">${esc(dry.error)}</p>` : `<p class="note">Writes ${P.techs.length} tech asset(s) (${isNew} new) and the tree. Techs keep their files when renamed.</p>`) +
     (dry.stale && dry.stale.length ? `<div class="box"><b>The tree no longer uses ${dry.stale.length} file(s):</b>${dry.stale.map((f) => `<div>${esc(f)}</div>`).join("")}</div>` +

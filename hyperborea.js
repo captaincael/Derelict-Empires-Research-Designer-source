@@ -1,11 +1,12 @@
 // Hyperborea project side (main process): read the project's tech trees, resources, icons and building tech
 // requirements, import a tree, and export one.
 //
-// The game's research data (Source/Derelict_Empires/Data/UETypes.h, Research/Research.cpp):
-//   DEData::DE_TechDataAsset  {TechId, DisplayName, Description, Icon, Sector, Branch, Cost, Prerequisites[],
-//                              GrantedModifiers[], TreeLayoutPosition{X,Y}}   - one .hbdata per tech
-//   DEData::DE_TechTreeAsset  {TreeId, Techs[], Sectors[]}                     - the tree: the tech files it holds and
-//                                                                                its sector tabs, in order
+// The game's research data (Source/Derelict_Empires/Research/Tech.h, Research/Research.cpp):
+//   DE::Tech      {Id, Name, Description, Icon, Sector, Branch, Cost, Prerequisites[], Modifiers[], TreeX, TreeY}
+//                 - one .hbdata per tech
+//   DE::TechTree  {Id, Techs[], Sectors[]}  - the tree: the tech files it holds and its sector tabs, in order
+// Files from before the game owned these types (DEData::DE_TechDataAsset / DE_TechTreeAsset: TechId, DisplayName,
+// GrantedModifiers, TreeLayoutPosition{X,Y}, TreeId) still import; exporting writes the new types.
 // Sectors are names (any; the game shows one research tab per sector).
 // Asset references are paths relative to Content/assets ("data/Research/Techs/DA_Tech_X.hbdata"). A faction gets
 // its tree from the DE Game Mode setting FactionTechTree (Config/Settings/DE.DEGameModeSettings.json).
@@ -17,8 +18,13 @@
 const fs = require("fs");
 const path = require("path");
 
-const TECH_TYPE = "DEData::DE_TechDataAsset";
-const TREE_TYPE = "DEData::DE_TechTreeAsset";
+const TECH_TYPE = "DE::Tech";
+const TREE_TYPE = "DE::TechTree";
+const OLD_TECH_TYPE = "DEData::DE_TechDataAsset";
+const OLD_TREE_TYPE = "DEData::DE_TechTreeAsset";
+const isTech = (type) => type === TECH_TYPE || type === OLD_TECH_TYPE;
+const isTree = (type) => type === TREE_TYPE || type === OLD_TREE_TYPE;
+const treeId = (d) => d.Id ?? d.TreeId ?? "";
 const SETTINGS_FILE = "DE.DEGameModeSettings.json"; // DE::DEGameModeSettings, under Config/Settings
 const ICON_DIR = "data/Research/Icons";
 
@@ -94,8 +100,9 @@ function readSettings(dir) {
   try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return {}; }
 }
 
-// Building data asset types -> the category a modifier's TargetBuilding names (the game's BuildingCategory).
-const BUILDING_TYPES = {
+// The game's buildings (DE::Building) carry their Category, the name a modifier's TargetBuilding uses. Older files had
+// one type per category (and the building in Building_Data / Spaceport); those still scan.
+const OLD_BUILDING_TYPES = {
   "DEData::Colony_Food_Building": "Food", "DEData::Colony_Mining_Building": "Mining", "DEData::Colony_Industry_Buildings": "Industry",
   "DEData::Colony_Military_Building": "Military", "DEData::Colony_Civic_Building": "Civic", "DEData::Colony_Spaceport_Statdataasset": "Spaceport",
 };
@@ -111,22 +118,23 @@ function scan(projectDir) {
   for (const f of hbdata) {
     const type = hbdataType(f);
     try {
-      if (type === TREE_TYPE) {
+      if (isTree(type)) {
         const d = readHbdata(f).data;
-        trees.push({ file: toRel(assets, f), treeId: d.TreeId || "", count: (d.Techs || []).length });
-      } else if (type === "DEData::Resource_Dataasset") {
-        const r = readHbdata(f).data.Resource || {};
-        resources.push({ path: toRel(assets, f), name: r.Resource_Display_Name || r.GUID || path.basename(f, ".hbdata") });
-      } else if (BUILDING_TYPES[type]) {
-        const d = readHbdata(f).data, b = d.Building_Data || d.Spaceport || {};
+        trees.push({ file: toRel(assets, f), treeId: treeId(d), count: (d.Techs || []).length });
+      } else if (type === "DE::Resource" || type === "DEData::Resource_Dataasset") {
+        const d = readHbdata(f).data, r = type === "DE::Resource" ? { name: d.Name, id: d.Id } : { name: (d.Resource || {}).Resource_Display_Name, id: (d.Resource || {}).GUID };
+        resources.push({ path: toRel(assets, f), name: r.name || r.id || path.basename(f, ".hbdata") });
+      } else if (type === "DE::Building" || OLD_BUILDING_TYPES[type]) {
+        const d = readHbdata(f).data, b = type === "DE::Building" ? d : d.Building_Data || d.Spaceport || {};
         const file = path.basename(f, ".hbdata").replace(/^DA_Building_/, "").replace(/_/g, " ");
         // Several assets share a display name: show the file too when it differs.
         const name = b.Name || file;
-        buildings.push({ path: toRel(assets, f), name: name.toLowerCase() === file.toLowerCase() ? name : `${name} (${file})`, category: BUILDING_TYPES[type] });
-      } else if (type === "DEData::DE_BuildingTreeAsset") {
+        buildings.push({ path: toRel(assets, f), name: name.toLowerCase() === file.toLowerCase() ? name : `${name} (${file})`,
+          category: type === "DE::Building" ? d.Category || "Industry" : OLD_BUILDING_TYPES[type] });
+      } else if (type === "DE::BuildingTree" || type === "DEData::DE_BuildingTreeAsset") {
         for (const n of readHbdata(f).data.Nodes || []) {
-          const b = (n.BuildingAsset || "").split("/").pop().replace(/\.hbdata$/, "").replace(/^DA_Building_/, "");
-          for (const id of n.RequiredTechIds || []) (buildingNeeds[id.toLowerCase()] ||= []).push(n.NodeId || b);
+          const b = (n.Building || n.BuildingAsset || "").split("/").pop().replace(/\.hbdata$/, "").replace(/^DA_Building_/, "");
+          for (const id of n.RequiredTechs || n.RequiredTechIds || []) (buildingNeeds[id.toLowerCase()] ||= []).push(n.Id || n.NodeId || b);
         }
       }
     } catch (e) { /* unreadable: skip */ }
@@ -147,18 +155,18 @@ function importTree(projectDir, treeRel) {
   const assets = assetsOf(dir);
   const treeAbs = assetPath(assets, treeRel);
   const tree = readHbdata(treeAbs);
-  if (tree.type !== TREE_TYPE) return { error: `${treeRel} is not a tech tree (${tree.type || "no type"}).` };
+  if (!isTree(tree.type)) return { error: `${treeRel} is not a tech tree (${tree.type || "no type"}).` };
   const techs = [], missing = [];
   for (const rel of tree.data.Techs || []) {
     try {
       const t = readHbdata(assetPath(assets, rel));
-      if (t.type !== TECH_TYPE) { missing.push(rel); continue; }
+      if (!isTech(t.type)) { missing.push(rel); continue; }
       techs.push({ file: rel, data: t.data });
     } catch (e) { missing.push(rel); }
   }
   let designer = null;
   try { designer = JSON.parse(fs.readFileSync(treeAbs.replace(/\.hbdata$/i, "") + ".detree", "utf8")); } catch (e) { /* none */ }
-  return { treeFile: toRel(assets, treeAbs), treeId: tree.data.TreeId || "", sectors: tree.data.Sectors || [], techs, missing, designer };
+  return { treeFile: toRel(assets, treeAbs), treeId: treeId(tree.data), sectors: tree.data.Sectors || [], techs, missing, designer };
 }
 
 const safeStem = (s) => String(s || "").replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "") || "Tech";
@@ -179,7 +187,7 @@ function exportTree(o) {
   let oldTechs = [];
   if (fs.existsSync(treeAbs)) {
     const t = hbdataType(treeAbs);
-    if (t !== TREE_TYPE) return { error: `${o.treeFile} exists and is not a tech tree (${t || "no type"}).` };
+    if (!isTree(t)) return { error: `${o.treeFile} exists and is not a tech tree (${t || "no type"}).` };
     try { oldTechs = readHbdata(treeAbs).data.Techs || []; } catch (e) { /* unreadable: nothing to compare */ }
   }
 
@@ -188,7 +196,7 @@ function exportTree(o) {
   for (const t of o.techs) if (t.file) { const k = t.file.toLowerCase(); if (!used.has(k)) { files[t.key] = t.file; used.add(k); } }
   for (const t of o.techs) {
     if (files[t.key]) continue;
-    const stem = "DA_Tech_" + safeStem(t.data.TechId);
+    const stem = "DA_Tech_" + safeStem(t.data.Id);
     for (let i = 1; ; i++) {
       const rel = `${techDir}/${stem}${i > 1 ? "_" + i : ""}.hbdata`;
       const abs = assetPath(assets, rel);
@@ -198,7 +206,7 @@ function exportTree(o) {
   }
   for (const t of o.techs) {
     const abs = assetPath(assets, files[t.key]);
-    if (fs.existsSync(abs)) { const ty = hbdataType(abs); if (ty !== TECH_TYPE) return { error: `${files[t.key]} exists and is not a tech (${ty || "no type"}).` }; }
+    if (fs.existsSync(abs)) { const ty = hbdataType(abs); if (!isTech(ty)) return { error: `${files[t.key]} exists and is not a tech (${ty || "no type"}).` }; }
   }
   const stale = oldTechs.filter((rel) => !used.has(rel.toLowerCase()));
   if (o.dryRun) return { ok: true, dryRun: true, files, stale };
@@ -232,7 +240,7 @@ function exportTree(o) {
     writeHbdata(assetPath(assets, files[t.key]), TECH_TYPE, from + ".", data);
     written.push(files[t.key]);
   }
-  writeHbdata(treeAbs, TREE_TYPE, from + ".", { TreeId: o.treeId || "", Techs: o.techs.map((t) => files[t.key]), Sectors: o.sectors || [] });
+  writeHbdata(treeAbs, TREE_TYPE, from + ".", { Id: o.treeId || "", Techs: o.techs.map((t) => files[t.key]), Sectors: o.sectors || [] });
   written.push(toRel(assets, treeAbs));
   if (o.designer) {
     fs.writeFileSync(treeAbs.replace(/\.hbdata$/i, "") + ".detree", o.designer, "utf8");
@@ -243,7 +251,7 @@ function exportTree(o) {
   if (o.deleteStale) {
     for (const rel of stale) {
       const abs = assetPath(assets, rel);
-      if (!fs.existsSync(abs) || hbdataType(abs) !== TECH_TYPE) continue;
+      if (!fs.existsSync(abs) || !isTech(hbdataType(abs))) continue;
       fs.unlinkSync(abs);
       if (fs.existsSync(abs + ".hbid")) fs.unlinkSync(abs + ".hbid");
       deleted.push(rel);

@@ -90,7 +90,7 @@ const hb = require("../hyperborea");
   const tree = hb.readHbdata(path.join(tmp, "Content/assets/data/Research/DA_TechTree_Default.hbdata")).data;
   const settings = fs.readFileSync(path.join(tmp, "Config/Settings/DE.DEGameModeSettings.json"), "utf8");
   console.log("tree on disk:", tree.Techs.length, "techs; settings:", settings.trim().replace(/\s+/g, " "));
-  const census = tree.Techs.map((f) => hb.readHbdata(path.join(tmp, "Content/assets", f)).data).find((d) => d.DisplayName === "Census Bureau II");
+  const census = tree.Techs.map((f) => hb.readHbdata(path.join(tmp, "Content/assets", f)).data).find((d) => d.Name === "Census Bureau II");
   console.log("census tech:", JSON.stringify(census));
   await w.click("#modal [data-m=ok]");
   // Re-import: designer data comes back.

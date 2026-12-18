@@ -66,9 +66,9 @@ const badKey = M.newMod(); M.setModType(badKey, "Global Thing"); t0.mods.push(ba
 assert(M.validate(P).some((p) => p.level === "warn" && /snake_case/.test(p.msg)), "bad key warned"); t0.mods.pop();
 stab.TargetBuilding = "Food"; // not building-scoped: dropped on export
 const scopedOut = Object.assign(M.newMod(), { TargetResource: s.resources[0].path, TargetBuilding: "Mining" });
-const g = M.toGame(P).find((x) => x.key === t0.key).data.GrantedModifiers;
+const g = M.toGame(P).find((x) => x.key === t0.key).data.Modifiers;
 t0.mods.push(scopedOut);
-const g2 = M.toGame(P).find((x) => x.key === t0.key).data.GrantedModifiers;
+const g2 = M.toGame(P).find((x) => x.key === t0.key).data.Modifiers;
 assert.strictEqual(g2[g2.length - 1].TargetBuilding, "Mining"); t0.mods.pop();
 assert(g.every((m) => m.Channel === "Technology"), "exported into Technology");
 g.splice(0, ownMods);
@@ -104,11 +104,11 @@ eqv(lvl.levelCosts, [40, 60, 90, 135, 205, 305]);
 assert.strictEqual(M.totalCost(lvl), 835);
 const lg = M.toGame(P).find((x) => x.key === lvl.key).data;
 assert.strictEqual(lg.MaxLevel, 6); assert.strictEqual(lg.Cost, 40); eqv(lg.LevelCosts, lvl.levelCosts);
-eqv(lg.GrantedModifiers[0].LevelValues, out5.LevelValues); assert.strictEqual(lg.GrantedModifiers[0].Value, 0.05);
+eqv(lg.Modifiers[0].LevelValues, out5.LevelValues); assert.strictEqual(lg.Modifiers[0].Value, 0.05);
 // Back to one level: no level data, the level-1 values stay.
 const one = M.clone(lvl); M.setLevels(one, 1);
 assert.strictEqual(one.cost, 40); eqv(one.levelCosts, []); assert.strictEqual(one.mods[0].Value, 0.05); eqv(one.mods[0].LevelValues, []);
-assert(M.toGame(P).filter((x) => P.techs.find((t) => t.key === x.key).levels === 1).every((x) => !("MaxLevel" in x.data) && x.data.GrantedModifiers.every((m) => !("LevelValues" in m))), "no level data unless it has levels");
+assert(M.toGame(P).filter((x) => P.techs.find((t) => t.key === x.key).levels === 1).every((x) => !("MaxLevel" in x.data) && x.data.Modifiers.every((m) => !("LevelValues" in m))), "no level data unless it has levels");
 assert(made.every((t) => t.sector === "Society") && P.branches.some((b) => b.sector === "Society" && b.id === "Administration"));
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 P.icons["My Icon.png"] = "data:image/png;base64," + png; made[0].icon = M.UPLOAD + "My Icon.png";
@@ -123,7 +123,9 @@ builds.buildings.push(farms[0].path);
 keptOff.buildings.push(farms[0].path);
 eqv(M.toGame(P).find((x) => x.key === builds.key).data.UnlocksBuildings, [farms[0].path]);
 assert(!("UnlocksBuildings" in M.toGame(P).find((x) => x.key === keptOff.key).data), "off: not exported");
-assert(M.toGame(P).filter((x) => x.key !== builds.key).every((x) => !("UnlocksBuildings" in x.data)), "no list unless it unlocks some");
+// (The project's own techs that already unlock buildings keep their lists.)
+const hadList = (x) => ((before.get(P.techs.find((t) => t.key === x.key).file) || {}).UnlocksBuildings || []).length > 0;
+assert(M.toGame(P).filter((x) => x.key !== builds.key && !hadList(x)).every((x) => !("UnlocksBuildings" in x.data)), "no list unless it unlocks some");
 assert.strictEqual(M.buildingName(farms[0].path, s.buildings), farms[0].name);
 const probs = M.validate(P).filter((p) => p.level === "error");
 assert.strictEqual(probs.length, 0, JSON.stringify(probs));
@@ -136,7 +138,7 @@ for (const t of P.techs) t.file = dry.files[t.key];
 const out = hb.exportTree({ ...o, techs: M.toGame(P), designer: M.serialize(P), setFactionTree: true, deleteStale: true });
 assert(out.ok, out.error);
 console.log("written:", out.written.length, "deleted:", out.deleted, "settings:", out.settings);
-assert.strictEqual(t0.file, res.techs.find((x) => x.data.TechId === before.get(t0.file).TechId).file, "renamed tech keeps its file");
+assert.strictEqual(t0.file, res.techs.find((x) => x.data.Id === before.get(t0.file).Id).file, "renamed tech keeps its file");
 assert(!fs.existsSync(path.join(tmp, "Content/assets", dropped.file)), "stale file deleted");
 assert(fs.existsSync(path.join(tmp, "Content/assets/data/Research/Icons/My_Icon.png")), "icon exported");
 const settings = JSON.parse(fs.readFileSync(path.join(tmp, "Config/Settings/DE.DEGameModeSettings.json"), "utf8"));
@@ -144,14 +146,14 @@ assert.strictEqual(settings.FactionTechTree, P.treeFile);
 
 // What the game reads back.
 const tree = hb.readHbdata(path.join(tmp, "Content/assets", P.treeFile));
-assert.strictEqual(tree.type, "DEData::DE_TechTreeAsset");
+assert.strictEqual(tree.type, "DE::TechTree");
 assert.strictEqual(tree.data.Techs.length, P.techs.length);
 assert.deepStrictEqual(tree.data.Sectors, expSectors);
 assert.strictEqual(hb.readHbdata(path.join(tmp, "Content/assets", psi[0].file)).data.Sector, "Psionics");
 for (const f of tree.data.Techs) {
   const t = hb.readHbdata(path.join(tmp, "Content/assets", f));
-  assert.strictEqual(t.type, "DEData::DE_TechDataAsset", f);
-  for (const k of ["TechId", "DisplayName", "Description", "Icon", "Sector", "Branch", "Cost", "Prerequisites", "GrantedModifiers", "TreeLayoutPosition"]) assert(k in t.data, f + " lacks " + k);
+  assert.strictEqual(t.type, "DE::Tech", f);
+  for (const k of ["Id", "Name", "Description", "Icon", "Sector", "Branch", "Cost", "Prerequisites", "Modifiers", "TreeX", "TreeY"]) assert(k in t.data, f + " lacks " + k);
   for (const p of t.data.Prerequisites) assert(tree.data.Techs.includes(p), `${f}: prerequisite ${p} not in the tree`);
 }
 // Untouched techs come back the same apart from the header (data identical).
@@ -181,7 +183,7 @@ const bBack = again.techs.find((t) => t.file === builds.file), offBack = again.t
 assert(bBack.unlocksBuildings); eqv(bBack.buildings, [farms[0].path]);
 assert(!offBack.unlocksBuildings && !offBack.buildings.length, "off: not in the game's file");
 const lvlDisk = hb.readHbdata(path.join(tmp, "Content/assets", lvl.file)).data;
-assert.strictEqual(lvlDisk.MaxLevel, 6); eqv(lvlDisk.GrantedModifiers[0].LevelValues, out5.LevelValues);
+assert.strictEqual(lvlDisk.MaxLevel, 6); eqv(lvlDisk.Modifiers[0].LevelValues, out5.LevelValues);
 // A tree whose techs name a sector it doesn't list: the sector is added after the listed ones; case follows the list.
 const odd = M.normalize({ format: "de-research", sectors: ["Alpha"], techs: [{ key: "a", sector: "alpha" }, { key: "b", sector: "Beta" }, { key: "c", sector: "None" }] });
 assert.deepStrictEqual([...odd.sectors], ["Alpha", "Beta", "Economic"]); assert.strictEqual(odd.techs[0].sector, "Alpha");

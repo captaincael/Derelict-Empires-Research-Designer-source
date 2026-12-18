@@ -47,7 +47,7 @@ The portable app goes to `dist/Derelict Empires Research Designer-win32-x64/`.
     and a branch end that needs any one of them. Validation flags a tech that requires two mutually exclusive techs.
 - **Inspector**: name, TechId, description, sector, branch, cost, icon (a project PNG, or upload one), the
   prerequisites, and granted modifiers. It also lists the buildings whose building-tree node lists this TechId in
-  RequiredTechIds.
+  RequiredTechs.
 - **Unlocks buildings**: tick it in the inspector's *Buildings* section and add the buildings (from the project's
   scan, by category) that researching the tech lets the faction build. In game, a building any tech in the faction's
   tree lists can't be built or upgraded to until one of those techs is researched (level 1 is enough); buildings no
@@ -72,8 +72,8 @@ The portable app goes to `dist/Derelict Empires Research Designer-win32-x64/`.
 
 | File | What |
 |---|---|
-| `data/Research/Techs/DA_Tech_<TechId>.hbdata` | one `DEData::DE_TechDataAsset` per tech; prerequisites are the other techs' files; a tech with levels has `MaxLevel`, `LevelCosts` and per-modifier `LevelValues` (others don't, and the game reads them as 1 level); the canvas position goes in `TreeLayoutPosition`; each granted modifier carries its `Type` key, and types the game doesn't evaluate yet have `Target` None |
-| `data/Research/DA_TechTree_Default.hbdata` | the `DEData::DE_TechTreeAsset` listing them and its `Sectors` in tab order (path and TreeId can be changed) |
+| `data/Research/Techs/DA_Tech_<TechId>.hbdata` | one `DE::Tech` per tech (`Source/Derelict_Empires/Research/Tech.h`); prerequisites are the other techs' files; a tech with levels has `MaxLevel`, `LevelCosts` and per-modifier `LevelValues` (others don't, and the game reads them as 1 level); the canvas position goes in `TreeX`, `TreeY`; each granted modifier carries its `Type` key, and types the game doesn't evaluate yet have `Target` None |
+| `data/Research/DA_TechTree_Default.hbdata` | the `DE::TechTree` listing them and its `Sectors` in tab order (path and tree `Id` can be changed) |
 | `data/Research/DA_TechTree_Default.detree` | the designer's own data (kinds, tiers, branch order, uploaded icons), so importing restores everything; the game ignores it |
 | `data/Research/Icons/*.png` | uploaded icons |
 
@@ -82,12 +82,14 @@ tree. It never overwrites a file that isn't a tech or a tech tree. A tech keeps 
 that the tree no longer uses are listed, and are deleted (with their `.hbid`) only if you tick the box. New
 files get their `.hbid` the next time the Hyperborea editor scans the project.
 
-**Import from game** loads any `DE_TechTreeAsset` in the project. Without a `.detree` beside it, kinds and tiers
+**Import from game** loads any tech tree in the project, including files from before the game owned the types
+(`DEData::DE_TechTreeAsset` / `DE_TechDataAsset`, with `TechId`, `DisplayName`, `GrantedModifiers` and
+`TreeLayoutPosition`); exporting writes them as `DE::TechTree` / `DE::Tech`. Without a `.detree` beside it, kinds and tiers
 are worked out from the graph and the layout direction from the positions. A tree that lists no `Sectors` (made
 before v0.4) gets Economic, Civic and Military, plus any other sector its techs name.
 
-*Kind* and *tier* exist only in the designer (colours and subtitles). The game reads TechId, DisplayName,
-Description, Icon, Sector, Branch, Cost, Prerequisites, GrantedModifiers and TreeLayoutPosition, and the tree's
+*Kind* and *tier* exist only in the designer (colours and subtitles). The game reads Id (the TechId), Name,
+Description, Icon, Sector, Branch, Cost, Prerequisites, Modifiers and TreeX / TreeY, and the tree's
 Sectors; AnyOfPrerequisites (+ AnyOfPrerequisiteGroups), the required levels and MutuallyExclusive only when a tech uses them (they need the game
 build with `Research/Research.h`: `prerequisitesMet`, `exclusiveChoiceMade`). Custom sectors need the game build that reads `Sector` as a name (`Research/Research.h`: `treeSectors`).
 
