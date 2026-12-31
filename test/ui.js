@@ -30,6 +30,10 @@ const hb = require("../hyperborea");
   await shot("2_layout_lr");
 
   // Civic: a branch from the template.
+  // (the game's tree may have its own sectors: add one then)
+  if (!(await w.locator("#sectors [data-sector=Civic]").count())) {
+    await w.click("#sectors [data-act=addSector]"); await w.fill("#modal [data-k=name]", "Civic"); await w.click("#modal [data-m=ok]");
+  }
   await w.click("#sectors [data-sector=Civic]");
   await w.click("#empty [data-act=branchTemplate]");
   await w.fill("#modal [data-k=branch]", "Administration");

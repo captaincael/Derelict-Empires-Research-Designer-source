@@ -15,6 +15,10 @@ build step, like the Cartographer.
 
 The portable app goes to `dist/Derelict Empires Research Designer-win32-x64/`.
 
+    npm run release                                 (that, zipped)
+    npm run release -- --publish --notes notes.md   (and published on GitHub, where the Tool Manager installs it from:
+                                                     bump the version in package.json, commit and push first)
+
 ## Using it
 
 - **Sectors**: tabs along the top (keys 1-9), one research tab each in game, in the same order. A new tree starts with
